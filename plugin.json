@@ -1,0 +1,7 @@
+{
+  "name": "gembridge",
+  "displayName": "GemBridge",
+  "version": "1.0.0",
+  "description": "在 Antigravity 内置浏览器中打开 Gemini，支持 Cloudflare 快捷/命名隧道、ngrok 与 Tailscale Funnel。",
+  "logo": "assets/logo.svg"
+}

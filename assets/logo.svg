@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <!-- 左拱紫到紫红渐变 -->
+    <linearGradient id="leftArch" x1="20" y1="452" x2="212" y2="82" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4338CA"/>
+      <stop offset="48%" stop-color="#8B5CF6"/>
+      <stop offset="100%" stop-color="#C084FC"/>
+    </linearGradient>
+    <!-- 右拱蓝到亮青渐变 -->
+    <linearGradient id="rightArch" x1="300" y1="82" x2="492" y2="452" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="52%" stop-color="#0EA5E9"/>
+      <stop offset="100%" stop-color="#06E5FF"/>
+    </linearGradient>
+    <!-- 抽象桥面左段 -->
+    <linearGradient id="leftDeck" x1="8" y1="396" x2="226" y2="346" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3730A3"/>
+      <stop offset="55%" stop-color="#7C3AED"/>
+      <stop offset="100%" stop-color="#A855F7"/>
+    </linearGradient>
+    <!-- 抽象桥面右段 -->
+    <linearGradient id="rightDeck" x1="286" y1="346" x2="504" y2="396" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="55%" stop-color="#0EA5E9"/>
+      <stop offset="100%" stop-color="#22D3EE"/>
+    </linearGradient>
+    <!-- 四角星主面渐变 -->
+    <linearGradient id="starMain" x1="138" y1="108" x2="374" y2="320" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#B06BFF"/>
+      <stop offset="46%" stop-color="#60A5FA"/>
+      <stop offset="100%" stop-color="#06E5FF"/>
+    </linearGradient>
+    <!-- 四角星左下暗刻面 -->
+    <linearGradient id="starBL" x1="145" y1="214" x2="256" y2="365" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7C3AED"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+    <!-- 四角星右下亮刻面 -->
+    <linearGradient id="starBR" x1="256" y1="214" x2="368" y2="365" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+    <!-- 星星中心高光 -->
+    <radialGradient id="starGlow" cx="50%" cy="49%" r="48%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.98"/>
+      <stop offset="40%" stop-color="#E0F2FE" stop-opacity="0.80"/>
+      <stop offset="78%" stop-color="#93C5FD" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- 抽象桥面左段（宽阔弧带，满幅衔接） -->
+  <path d="M 8 386 Q 112 326 224 334 L 230 376 Q 126 376 18 426 Z" fill="url(#leftDeck)"/>
+
+  <!-- 抽象桥面右段（对称镜像） -->
+  <path d="M 504 386 Q 400 326 288 334 L 282 376 Q 386 376 494 426 Z" fill="url(#rightDeck)"/>
+
+  <!-- 抽象左主拱（宽张厚实大拱桥） -->
+  <path d="M 28 468 C 36 226 106 102 212 84 L 198 140 C 132 164 94 268 92 468 Z" fill="url(#leftArch)"/>
+
+  <!-- 抽象右主拱（对称镜像） -->
+  <path d="M 484 468 C 476 226 406 102 300 84 L 314 140 C 380 164 418 268 420 468 Z" fill="url(#rightArch)"/>
+
+  <!-- 中心大尺寸抽象 Gemini 四角星 -->
+  <g>
+    <path d="M 256 42 C 268 146 296 186 384 212 C 296 238 268 278 256 382 C 244 278 216 238 128 212 C 216 186 244 146 256 42 Z" fill="url(#starMain)"/>
+    <path d="M 256 212 L 128 212 C 216 238 244 278 256 382 Z" fill="url(#starBL)" opacity="0.65"/>
+    <path d="M 256 212 L 384 212 C 296 238 268 278 256 382 Z" fill="url(#starBR)" opacity="0.62"/>
+    <path d="M 256 42 C 264 132 282 176 342 212 L 256 212 Z" fill="#E0F2FE" opacity="0.52"/>
+    <path d="M 256 42 C 248 132 230 176 170 212 L 256 212 Z" fill="#F3E8FF" opacity="0.40"/>
+    <path d="M 256 118 C 262 174 276 198 330 212 C 276 226 262 250 256 306 C 250 250 236 226 182 212 C 236 198 250 174 256 118 Z" fill="url(#starGlow)"/>
+  </g>
+</svg>
