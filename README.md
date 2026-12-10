@@ -53,7 +53,7 @@
 在 Windows PowerShell 中运行：
 
 ```powershell
-irm https://raw.githubusercontent.com/AgrLi/gembridge/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/AgrLi/gembridge/main/install-online.ps1 | iex
 ```
 
 ### 方式二：让 AI 代理帮你安装
@@ -61,7 +61,7 @@ irm https://raw.githubusercontent.com/AgrLi/gembridge/main/install.ps1 | iex
 直接复制下面这句话发给 Antigravity / Codex / Claude Code：
 
 ```text
-请帮我安装 GitHub 开源插件 https://github.com/AgrLi/gembridge ：在 PowerShell 中运行 `irm https://raw.githubusercontent.com/AgrLi/gembridge/main/install.ps1 | iex`，完成后告诉我安装结果。
+请帮我安装 GitHub 开源插件 https://github.com/AgrLi/gembridge ：在 PowerShell 中运行 `irm https://raw.githubusercontent.com/AgrLi/gembridge/main/install-online.ps1 | iex`，完成后告诉我安装结果。
 ```
 
 ### 方式三：手动克隆源码安装（开发者）

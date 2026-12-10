@@ -1,37 +1,9 @@
-param(
+﻿param(
     [string]$NodePath,
     [switch]$Force,
     [switch]$CreateShortcut
 )
 $ErrorActionPreference = 'Stop'
-$sourceRoot = $PSScriptRoot
-if (!$sourceRoot -or !(Test-Path -LiteralPath (Join-Path $sourceRoot 'plugin.json') -PathType Leaf)) {
-    # 支持通过 `irm https://raw.githubusercontent.com/AgrLi/gembridge/main/install.ps1 | iex` 一键在线安装
-    try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor 12288 } catch { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 }
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $repoZipUrl = 'https://github.com/AgrLi/gembridge/archive/refs/heads/main.zip'
-    $tmpRoot = Join-Path ([IO.Path]::GetTempPath()) ("gembridge-install-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
-    $zipPath = Join-Path $tmpRoot 'gembridge.zip'
-    $extractDir = Join-Path $tmpRoot 'src'
-    New-Item -ItemType Directory -Path $tmpRoot -Force | Out-Null
-    try {
-        Write-Output '正在从 GitHub 下载 GemBridge 最新版本...'
-        Invoke-WebRequest -Uri $repoZipUrl -OutFile $zipPath -UseBasicParsing
-        Write-Output '正在解压安装包...'
-        [System.IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $extractDir)
-        $innerInstaller = Get-ChildItem -LiteralPath $extractDir -Recurse -Filter 'install.ps1' | Select-Object -First 1
-        if (!$innerInstaller) { throw '压缩包中未找到 install.ps1' }
-        $passArgs = @{ Force = $true }
-        if ($NodePath) { $passArgs['NodePath'] = $NodePath }
-        if ($CreateShortcut) { $passArgs['CreateShortcut'] = $true }
-        & $innerInstaller.FullName @passArgs
-        return
-    } finally {
-        if (Test-Path -LiteralPath $tmpRoot) {
-            Remove-Item -LiteralPath $tmpRoot -Recurse -Force -ErrorAction SilentlyContinue
-        }
-    }
-}
 $candidates = if ($NodePath) { @($NodePath) } else {
     @((Get-Command node.exe -ErrorAction SilentlyContinue).Source,
       "$env:USERPROFILE\.cache\codex-runtimes\codex-primary-runtime\dependencies\node\bin\node.exe")
