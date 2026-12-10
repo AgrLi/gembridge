@@ -48,13 +48,31 @@
 
 ## 安装
 
-在项目根目录执行：
+### 方式一：一行命令直接安装（推荐，无需 `git clone`）
+
+在 Windows PowerShell 中运行：
 
 ```powershell
+irm https://raw.githubusercontent.com/AgrLi/gembridge/main/install.ps1 | iex
+```
+
+### 方式二：让 AI 代理帮你安装
+
+直接复制下面这句话发给 Antigravity / Codex / Claude Code：
+
+```text
+请帮我安装 GitHub 开源插件 https://github.com/AgrLi/gembridge ：在 PowerShell 中运行 `irm https://raw.githubusercontent.com/AgrLi/gembridge/main/install.ps1 | iex`，完成后告诉我安装结果。
+```
+
+### 方式三：手动克隆源码安装（开发者）
+
+```powershell
+git clone https://github.com/AgrLi/gembridge.git
+cd gembridge
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\install.ps1" -Force
 ```
 
-或直接双击 `install.cmd`。
+或下载仓库后直接双击 `install.cmd`。
 
 ### 顶栏地球图标启动说明
 
