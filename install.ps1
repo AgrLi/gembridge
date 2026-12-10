@@ -1,4 +1,4 @@
-﻿param(
+param(
     [string]$NodePath,
     [switch]$Force,
     [switch]$CreateShortcut
