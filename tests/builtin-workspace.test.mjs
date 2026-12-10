@@ -324,6 +324,14 @@ process.stdout.write(input);`);
     assert.equal(result.isError,false,target);
     assert.match(result.content[0].text,/hello/);
   }
+  await ws.callTool('gb_delegate',{action:'continue',target:'codex',prompt:'resume-hello'});
+  const recorded=(await readFile(log,'utf8')).trim().split(/\r?\n/).map(line=>JSON.parse(line));
+  const codexSend=recorded.find(entry=>entry.args[0]==='exec'&&entry.args[1]!=='resume');
+  const codexResume=recorded.find(entry=>entry.args[0]==='exec'&&entry.args[1]==='resume');
+  assert.ok(codexSend.args.includes('--skip-git-repo-check'));
+  assert.ok(codexSend.args.includes('--sandbox'));
+  assert.ok(codexResume.args.includes('--skip-git-repo-check'));
+  assert.ok(!codexResume.args.includes('--sandbox'));
   const bg=JSON.parse((await ws.callTool('gb_delegate',{target:'codex',prompt:'HANG',wait:false})).content[0].text);
   assert.match(bg.job_id,/^gb-codex-/);
   await new Promise(r=>setTimeout(r,100));
