@@ -1,5 +1,6 @@
 import { createServer, request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
+import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
@@ -146,6 +147,106 @@ function sameOrigin(req) {
     new RegExp(`^plugin://[a-z0-9][a-z0-9._-]*-${port}$`, 'i').test(origin);
 }
 
+const WINDOWS_SHORTCUT_PS_SCRIPT = [
+  "$ErrorActionPreference = 'Stop'",
+  '[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)',
+  '$action = $env:GB_SC_ACTION',
+  '$custom = $env:GB_SC_DIRS',
+  '$targets = @()',
+  'if ($custom) {',
+  '  foreach ($part in ($custom -split ";")) {',
+  '    $trimmed = $part.Trim()',
+  '    if ($trimmed) { $targets += [PSCustomObject]@{ location = "自定义目录"; dir = $trimmed } }',
+  '  }',
+  '} else {',
+  '  $targets += [PSCustomObject]@{ location = "桌面"; dir = [Environment]::GetFolderPath("Desktop") }',
+  '  $targets += [PSCustomObject]@{ location = "开始菜单"; dir = (Join-Path $env:APPDATA "Microsoft\\Windows\\Start Menu\\Programs") }',
+  '}',
+  '$shell = New-Object -ComObject WScript.Shell',
+  '$seen = @{}',
+  '$items = @()',
+  '$updated = 0',
+  '$failed = @()',
+  'foreach ($entry in $targets) {',
+  '  if (!$entry.dir -or !(Test-Path -LiteralPath $entry.dir -PathType Container)) { continue }',
+  '  Get-ChildItem -LiteralPath $entry.dir -Recurse -Filter "*.lnk" -ErrorAction SilentlyContinue | ForEach-Object {',
+  '    $key = $_.FullName.ToLowerInvariant()',
+  '    if ($seen.ContainsKey($key)) { return }',
+  '    try {',
+  '      $sc = $shell.CreateShortcut($_.FullName)',
+  '      if ($sc.TargetPath -notmatch "(?i)(^|[\\\\/])Antigravity\\.exe$") { return }',
+  '      $seen[$key] = $true',
+  '      $argsText = [string]$sc.Arguments',
+  '      $hasFlag = $argsText -match "(?i)(^|\\s)--remote-debugging-port(=\\S+)?(\\s|$)"',
+  '      if ($action -eq "enable" -and !$hasFlag) {',
+  '        $nextArgs = if ([string]::IsNullOrWhiteSpace($argsText)) { "--remote-debugging-port=0" } else { ($argsText.Trim() + " --remote-debugging-port=0") }',
+  '        $sc.Arguments = $nextArgs',
+  '        $sc.Save()',
+  '        $hasFlag = $true',
+  '        $updated++',
+  '      } elseif ($action -eq "disable" -and $hasFlag) {',
+  '        $nextArgs = [regex]::Replace($argsText, "(?i)(?:^|\\s)--remote-debugging-port(?:=\\S+)?(?=\\s|$)", " ").Trim()',
+  '        $nextArgs = [regex]::Replace($nextArgs, "\\s{2,}", " ")',
+  '        $sc.Arguments = $nextArgs',
+  '        $sc.Save()',
+  '        $hasFlag = $false',
+  '        $updated++',
+  '      }',
+  '      $items += [PSCustomObject]@{ location = $entry.location; name = $_.Name; path = $_.FullName; enabled = [bool]$hasFlag }',
+  '    } catch {',
+  '      $failed += $_.FullName',
+  '    }',
+  '  }',
+  '}',
+  '$allEnabled = ($items.Count -gt 0) -and (($items | Where-Object { -not $_.enabled }).Count -eq 0)',
+  '$anyEnabled = (($items | Where-Object { $_.enabled }).Count -gt 0)',
+  '[PSCustomObject]@{ supported = $true; items = @($items); updated = $updated; failed = @($failed); allEnabled = [bool]$allEnabled; anyEnabled = [bool]$anyEnabled } | ConvertTo-Json -Depth 4 -Compress',
+].join('\n');
+
+async function manageAntigravityShortcuts(action = 'status') {
+  if (process.platform !== 'win32') {
+    return { supported: false, items: [], updated: 0, failed: [], allEnabled: false, anyEnabled: false };
+  }
+  const safeAction = ['status', 'enable', 'disable'].includes(action) ? action : 'status';
+  return await new Promise((resolvePromise, rejectPromise) => {
+    execFile(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', WINDOWS_SHORTCUT_PS_SCRIPT],
+      {
+        env: {
+          ...process.env,
+          GB_SC_ACTION: safeAction,
+          GB_SC_DIRS: process.env.AGY_GEMBRIDGE_SHORTCUT_DIRS || '',
+        },
+        timeout: 15000,
+        windowsHide: true,
+        maxBuffer: 512 * 1024,
+      },
+      (error, stdout, stderr) => {
+        if (error) {
+          return rejectPromise(new Error(`快捷方式操作失败：${String(stderr || error.message || '').trim()}`));
+        }
+        const raw = String(stdout || '').trim();
+        try {
+          const parsed = JSON.parse(raw || '{}');
+          const items = Array.isArray(parsed.items) ? parsed.items : (parsed.items ? [parsed.items] : []);
+          const failed = Array.isArray(parsed.failed) ? parsed.failed : (parsed.failed ? [parsed.failed] : []);
+          resolvePromise({
+            supported: parsed.supported !== false,
+            items,
+            updated: Number(parsed.updated) || 0,
+            failed,
+            allEnabled: Boolean(parsed.allEnabled),
+            anyEnabled: Boolean(parsed.anyEnabled),
+          });
+        } catch {
+          rejectPromise(new Error('快捷方式状态解析失败'));
+        }
+      },
+    );
+  });
+}
+
 async function syncAfterConfigChange() {
   cachedConfig = await store.read();
   await mcp.syncFromConfig(cachedConfig);
@@ -213,10 +314,20 @@ const server = createServer(async (req, res) => {
       if (req.method === 'GET' && pathname === '/api/state') {
         return send(res, 200, await buildState());
       }
+      if (req.method === 'GET' && pathname === '/api/shortcuts') {
+        return send(res, 200, await manageAntigravityShortcuts('status'));
+      }
       if (req.method !== 'POST') {
         return send(res, 405, { error: 'Method Not Allowed' }, { Allow: 'GET, POST' });
       }
       const body = await readJsonBody(req);
+      if (pathname === '/api/shortcuts') {
+        if (typeof body?.enabled !== 'boolean') {
+          return send(res, 400, { error: 'enabled 必须是布尔值' });
+        }
+        const result = await manageAntigravityShortcuts(body.enabled ? 'enable' : 'disable');
+        return send(res, 200, result);
+      }
       if (pathname === '/api/workspace/host-roots') {
         const uris = Array.isArray(body?.uris) ? body.uris : [];
         const paths = uris.map(uriToLocalPath).filter(Boolean);

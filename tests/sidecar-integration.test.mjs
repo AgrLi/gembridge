@@ -370,3 +370,84 @@ test('ensure-conversation 在 localhost 解析到 IPv6 且设置 HTTP_PROXY 时�
     await rm(tempDir, { recursive: true, force: true }).catch(() => {});
   }
 });
+
+test('Sidecar /api/shortcuts 可检测并可逆切换 Antigravity 快捷方式调试参数', { skip: process.platform !== 'win32' }, async () => {
+  const tempDir = await mkdtemp(join(tmpdir(), 'gb-sidecar-shortcut-'));
+  const lnkPath = join(tempDir, 'Antigravity.lnk');
+  const sidecarPort = await freePort();
+  const base = `http://127.0.0.1:${sidecarPort}`;
+
+  const createLnk = spawn('powershell.exe', [
+    '-NoProfile', '-NonInteractive', '-Command',
+    '$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:GB_TEST_LNK); $s.TargetPath="C:\\Users\\Demo\\AppData\\Local\\Programs\\Antigravity\\Antigravity.exe"; $s.Arguments="--foo"; $s.Save()',
+  ], { env: { ...process.env, GB_TEST_LNK: lnkPath }, stdio: 'ignore', windowsHide: true });
+  const [createCode] = await once(createLnk, 'exit');
+  assert.equal(createCode, 0);
+
+  const child = spawn(process.execPath, [
+    '--input-type=module', '-e',
+    'await import("./sidecars/gembridge/main.mjs"); process.on("message", () => process.emit("SIGTERM"));',
+  ], {
+    cwd: root,
+    env: {
+      ...process.env,
+      APPDATA: tempDir,
+      ANTIGRAVITY_APP_DATA_DIR: tempDir,
+      AGY_GEMBRIDGE_DATA_DIR: join(tempDir, 'cfg'),
+      AGY_DEVTOOLS_PORT_FILE: join(tempDir, 'no-port-file'),
+      AGY_GEMBRIDGE_SHORTCUT_DIRS: tempDir,
+      ANTIGRAVITY_SIDECAR_WEB_PORT: String(sidecarPort),
+    },
+    stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+    windowsHide: true,
+  });
+
+  const exited = once(child, 'exit');
+  try {
+    await Promise.race([
+      once(child.stdout, 'data'),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Sidecar 启动超时')), 6000).unref()),
+    ]);
+
+    const initial = await (await fetch(`${base}/api/shortcuts`)).json();
+    assert.equal(initial.supported, true);
+    assert.equal(initial.items.length, 1);
+    assert.equal(initial.allEnabled, false);
+
+    const enabledRes = await (await fetch(`${base}/api/shortcuts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: true }),
+    })).json();
+    assert.equal(enabledRes.allEnabled, true);
+    assert.equal(enabledRes.updated, 1);
+
+    const disabledRes = await (await fetch(`${base}/api/shortcuts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: false }),
+    })).json();
+    assert.equal(disabledRes.allEnabled, false);
+    assert.equal(disabledRes.updated, 1);
+
+    const checkArgs = spawn('powershell.exe', [
+      '-NoProfile', '-NonInteractive', '-Command',
+      '(New-Object -ComObject WScript.Shell).CreateShortcut($env:GB_TEST_LNK).Arguments',
+    ], { env: { ...process.env, GB_TEST_LNK: lnkPath }, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+    let out = '';
+    checkArgs.stdout.setEncoding('utf8');
+    checkArgs.stdout.on('data', chunk => { out += chunk; });
+    await once(checkArgs, 'exit');
+    assert.equal(out.trim(), '--foo');
+
+    child.send('shutdown');
+    const [code] = await Promise.race([
+      exited,
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Sidecar 退出超时')), 5000).unref()),
+    ]);
+    assert.equal(code, 0);
+  } finally {
+    if (child.exitCode === null) { child.kill(); await exited.catch(() => {}); }
+    await rm(tempDir, { recursive: true, force: true }).catch(() => {});
+  }
+});

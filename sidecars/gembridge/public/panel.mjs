@@ -6,6 +6,7 @@ const state = {
   value: null, editorId: null, dirty: false, polling: false,
   openDetails: new Set(), providerMenuOpen: false, dismissedTunnelError: '',
   localWorkspaceUris: null, syncingWorkspace: false,
+  shortcuts: null, shortcutsLoading: false,
 };
 const el = (tag, cls, text) => {
   const node = document.createElement(tag);
@@ -616,9 +617,69 @@ function renderServers(data) {
   }, 'primary');
   details.append(area, importButton, msg); s.append(details); return s;
 }
+function formatShortcutsHint(info) {
+  if (!info) return '正在检测桌面与开始菜单中的 Antigravity 快捷方式…';
+  if (info.supported === false) return '仅 Windows 支持自动修改快捷方式启动参数。';
+  const items = Array.isArray(info.items) ? info.items : [];
+  if (!items.length) return '未在桌面或开始菜单检测到 Antigravity 快捷方式（可先创建快捷方式后刷新）。';
+  const locations = [...new Set(items.map(x => x.location).filter(Boolean))].join('、');
+  const enabledCount = items.filter(x => x.enabled).length;
+  const statusText = enabledCount === items.length
+    ? '已全部写入 --remote-debugging-port=0'
+    : (enabledCount > 0 ? `部分已写入（${enabledCount}/${items.length}）` : '尚未写入启动参数');
+  return `已检测到 ${items.length} 个快捷方式（${locations}）：${statusText}。切换后重启 Antigravity 生效。`;
+}
+async function refreshShortcuts(silent = true) {
+  if (state.shortcutsLoading) return;
+  state.shortcutsLoading = true;
+  try {
+    state.shortcuts = await api('/api/shortcuts');
+    if (state.value && !state.dirty && !state.providerMenuOpen) render(state.value);
+  } catch (e) {
+    if (!silent) notify(`检测快捷方式失败：${e.message}`, true);
+  } finally {
+    state.shortcutsLoading = false;
+  }
+}
 function renderRuntimeLimits(data) {
   const c = data.config || {};
-  const details = makeDetails('runtime-limits', '运行限制与网关增强（脱敏 / 异步 / 渐进发现）');
+  const details = makeDetails('runtime-limits', '运行限制与网关增强（顶栏快捷方式 / 脱敏 / 异步 / 渐进发现）');
+  const shortcutBox = el('div', 'formbox');
+  shortcutBox.style.borderTop = 'none';
+  shortcutBox.style.paddingTop = '0';
+  shortcutBox.style.marginTop = '0';
+  shortcutBox.style.marginBottom = '10px';
+  const scInfo = state.shortcuts;
+  const scLabel = el('label', 'check wide');
+  const scToggle = el('input');
+  scToggle.type = 'checkbox';
+  scToggle.checked = Boolean(scInfo?.allEnabled);
+  scToggle.disabled = state.shortcutsLoading || scInfo?.supported === false || (Array.isArray(scInfo?.items) && scInfo.items.length === 0);
+  const scHint = el('small', 'hint', formatShortcutsHint(scInfo));
+  scLabel.append(scToggle, el('span', '', '为桌面与开始菜单 Antigravity 快捷方式开启顶栏调试参数（--remote-debugging-port=0）'));
+  scToggle.addEventListener('change', async () => {
+    const nextEnabled = scToggle.checked;
+    scToggle.disabled = true;
+    try {
+      const res = await api('/api/shortcuts', { enabled: nextEnabled });
+      state.shortcuts = res;
+      scToggle.checked = Boolean(res.allEnabled);
+      scHint.textContent = formatShortcutsHint(res);
+      if (!res.items?.length) {
+        notify('未检测到桌面或开始菜单中的 Antigravity 快捷方式', true);
+      } else if (nextEnabled) {
+        notify(`已为 ${res.items.length} 个 Antigravity 快捷方式启用顶栏参数，重启 Antigravity 后生效`);
+      } else {
+        notify(`已从 ${res.items.length} 个 Antigravity 快捷方式移除顶栏参数`);
+      }
+    } catch (e) {
+      scToggle.checked = !nextEnabled;
+      notify(`更新快捷方式失败：${e.message}`, true);
+    } finally {
+      scToggle.disabled = false;
+    }
+  });
+  shortcutBox.append(scLabel, scHint);
   const form = el('form', 'grid');
   form.dataset.role = 'runtime-limits';
   const redactionLabel = el('label', 'check wide');
@@ -670,7 +731,7 @@ function renderRuntimeLimits(data) {
   form.append(actions);
   form.addEventListener('input', () => { state.dirty = true; });
   form.addEventListener('change', () => { state.dirty = true; });
-  details.append(form);
+  details.append(shortcutBox, form);
   return details;
 }
 function renderTools(data) {
@@ -829,6 +890,7 @@ function scheduleFastPoll(data) {
   fastPollTimer = setTimeout(() => {
     if (!isPanelVisible() || state.providerMenuOpen || document.activeElement?.tagName === 'SELECT') return;
     void load();
+void refreshShortcuts(true);
   }, 800);
 }
 async function load() {
@@ -847,11 +909,13 @@ async function load() {
   finally { state.polling = false; }
 }
 void load();
+void refreshShortcuts(true);
 const timer = setInterval(() => {
   checkVisibilityTransition();
   if (!isPanelVisible()) return;
   if (state.providerMenuOpen || document.activeElement?.tagName === 'SELECT') return;
   void load();
+void refreshShortcuts(true);
 }, 3000);
 window.addEventListener('pagehide', () => {
   clearInterval(timer);
