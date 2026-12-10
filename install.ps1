@@ -34,6 +34,8 @@ $files = @(
     'README.md',
     'assets\logo.svg',
     'assets\logo.png',
+    'docs\images\architecture.png',
+    'docs\images\panel-preview.png',
     'lib\builtin-workspace.mjs',
     'lib\config-store.mjs',
     'lib\mcp-client.mjs',

@@ -1,14 +1,8 @@
-<div align="center">
-  <img src="assets/logo.svg" alt="GemBridge Logo" width="110" height="110" />
-  <h1>GemBridge</h1>
-  <p>Windows 版 Antigravity 插件（<code>v1.0.0</code>）· 一键打开 Gemini，并通过官方原生 Streamable HTTP MCP 隧道将当前工作区与外接本地 MCP 直连 Gemini 网页端</p>
-  <p>
-    <img alt="Version" src="https://img.shields.io/badge/version-v1.0.0-6366f1?style=flat-square" />
-    <img alt="Platform" src="https://img.shields.io/badge/platform-Windows-0ea5e9?style=flat-square" />
-    <img alt="Zero Deps" src="https://img.shields.io/badge/npm%20deps-0-10b981?style=flat-square" />
-    <img alt="License" src="https://img.shields.io/badge/license-MIT-8b5cf6?style=flat-square" />
-  </p>
-</div>
+# GemBridge
+
+> **v1.0.0** · Windows · 零外部 npm 依赖 · MIT License
+
+Windows 版 Antigravity 插件：一键打开 Gemini，并通过 **官方原生 Streamable HTTP MCP 隧道** 将当前 Antigravity 工作区与任意外接本地 MCP 工具直连 Gemini 网页端。
 
 ## 界面与架构预览
 
